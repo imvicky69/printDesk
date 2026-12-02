@@ -2,21 +2,18 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Compact, legible desktop typography tokens.
-///
-/// Uses the native Windows UI font (`Segoe UI`) with restrained hierarchy
-/// and tabular numerals for counts, page sizes, and pricing columns.
+/// Legible, balanced desktop typography tokens.
 abstract final class AppTypography {
   static const TextStyle pageTitle = TextStyle(
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.25,
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle sectionTitle = TextStyle(
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.3,
     letterSpacing: -0.1,
@@ -24,37 +21,37 @@ abstract final class AppTypography {
   );
 
   static const TextStyle cardTitle = TextStyle(
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: FontWeight.w600,
     height: 1.3,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle body = TextStyle(
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: FontWeight.w400,
-    height: 1.4,
+    height: 1.45,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle bodyMuted = TextStyle(
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: FontWeight.w400,
-    height: 1.4,
+    height: 1.45,
     color: AppColors.textSecondary,
   );
 
   static const TextStyle caption = TextStyle(
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.35,
     color: AppColors.textMuted,
   );
 
   static const TextStyle label = TextStyle(
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: FontWeight.w500,
-    height: 1.25,
+    height: 1.3,
     color: AppColors.textSecondary,
   );
 
@@ -62,12 +59,12 @@ abstract final class AppTypography {
     fontSize: 11.5,
     fontWeight: FontWeight.w600,
     height: 1.25,
-    letterSpacing: 0.15,
+    letterSpacing: 0.4,
     color: AppColors.textMuted,
   );
 
   static const TextStyle metricValue = TextStyle(
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.25,
     color: AppColors.textPrimary,
@@ -76,9 +73,9 @@ abstract final class AppTypography {
 
   static const TextStyle mono = TextStyle(
     fontFamily: 'Consolas',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: FontWeight.w500,
-    height: 1.3,
+    height: 1.35,
     color: AppColors.textSecondary,
     fontFeatures: [FontFeature.tabularFigures()],
   );

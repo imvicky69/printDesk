@@ -28,7 +28,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.canvas,
       canvasColor: AppColors.surface,
       dividerColor: AppColors.divider,
-      visualDensity: VisualDensity.compact,
+      visualDensity: VisualDensity.standard,
       splashFactory: NoSplash.splashFactory,
       highlightColor: AppColors.hoverSurface,
       hoverColor: AppColors.hoverSurface,

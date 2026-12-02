@@ -22,7 +22,7 @@ class WorkspaceHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stackActions = constraints.maxWidth < 640 && actions.isNotEmpty;
+        final stackActions = constraints.maxWidth < 720 && actions.isNotEmpty;
 
         final titleBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,

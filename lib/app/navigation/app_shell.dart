@@ -6,6 +6,8 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/app_sidebar.dart';
 import '../../core/widgets/status_badge.dart';
+import '../../features/cloud/presentation/shop_cloud_controller.dart';
+import '../../features/cloud/presentation/widgets/counter_qr_dialog.dart';
 import '../../features/document_tools/presentation/document_tools_page.dart';
 import '../../features/history/presentation/history_controller.dart';
 import '../../features/history/presentation/history_page.dart';
@@ -35,6 +37,7 @@ class AppShell extends StatefulWidget {
     this.printEngine,
     this.settingsStore,
     this.backgroundRemovalEngine,
+    this.cloudController,
     this.autoInitializeSettings = true,
   });
 
@@ -43,6 +46,7 @@ class AppShell extends StatefulWidget {
   final PrintSpoolerEngine? printEngine;
   final LocalSettingsStore? settingsStore;
   final BackgroundRemovalEngine? backgroundRemovalEngine;
+  final ShopCloudController? cloudController;
   final bool autoInitializeSettings;
 
   @override
@@ -58,12 +62,17 @@ class _AppShellState extends State<AppShell> {
   late final SettingsController _settingsController;
   late final PrintQueueController _printQueueController;
   late final PhotoStudioController _photoStudioController;
+  late final ShopCloudController _cloudController;
+  late final bool _ownsCloudController;
 
   @override
   void initState() {
     super.initState();
     _ownsShellController = widget.shellController == null;
     _shellController = widget.shellController ?? AppShellController();
+    _ownsCloudController = widget.cloudController == null;
+    _cloudController = widget.cloudController ??
+        ShopCloudController(enableCloudSync: false);
     _printerService = widget.printerService ?? Win32PrinterService();
     _printEngine = widget.printEngine ?? Win32PrintEngine();
     _historyController = HistoryController(printerService: _printerService);
@@ -84,6 +93,12 @@ class _AppShellState extends State<AppShell> {
           widget.backgroundRemovalEngine ?? RmbgOnnxEngine(),
     );
 
+    _cloudController.attachWorkspaces(
+      printQueueController: _printQueueController,
+      photoStudioController: _photoStudioController,
+      settingsController: _settingsController,
+    );
+
     if (widget.autoInitializeSettings) {
       _settingsController.initialize().then((_) {
         if (mounted) {
@@ -100,11 +115,21 @@ class _AppShellState extends State<AppShell> {
     if (_ownsShellController) {
       _shellController.dispose();
     }
+    if (_ownsCloudController) {
+      _cloudController.dispose();
+    }
     _photoStudioController.dispose();
     _printQueueController.dispose();
     _settingsController.dispose();
     _historyController.dispose();
     super.dispose();
+  }
+
+  void _openCounterQrDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => CounterQrDialog(controller: _cloudController),
+    );
   }
 
   Widget _buildWorkspace(AppDestination destination) {
@@ -147,13 +172,15 @@ class _AppShellState extends State<AppShell> {
             _shellController,
             _printQueueController,
             _settingsController,
+            _cloudController,
           ]),
           builder: (context, _) {
             final collapsed = _shellController.isSidebarCollapsedForWidth(
               constraints.maxWidth,
             );
             final destination = _shellController.activeDestination;
-            final shopName = _settingsController.shopName.trim();
+            final shopName = _cloudController.shop?.shopName ??
+                _settingsController.shopName.trim();
             final defaultPrinter = _settingsController.effectiveDefaultPrinter;
 
             return CallbackShortcuts(
@@ -201,6 +228,8 @@ class _AppShellState extends State<AppShell> {
                               printerReady:
                                   defaultPrinter?.availability.canAcceptJobs ??
                                   false,
+                              cloudController: _cloudController,
+                              onOpenCounterQr: _openCounterQrDialog,
                               onOpenSettings: () => _shellController
                                   .selectDestination(AppDestination.settings),
                             ),
@@ -215,10 +244,6 @@ class _AppShellState extends State<AppShell> {
                                   ],
                                 ),
                               ),
-                            ),
-                            _BottomStatusBar(
-                              activeLabel: destination.label,
-                              paperDefault: _settingsController.defaultPaper,
                             ),
                           ],
                         ),
@@ -242,6 +267,8 @@ class _TopUtilityBar extends StatelessWidget {
     required this.queueCount,
     required this.printerLabel,
     required this.printerReady,
+    required this.cloudController,
+    required this.onOpenCounterQr,
     required this.onOpenSettings,
   });
 
@@ -250,10 +277,16 @@ class _TopUtilityBar extends StatelessWidget {
   final int queueCount;
   final String? printerLabel;
   final bool printerReady;
+  final ShopCloudController cloudController;
+  final VoidCallback onOpenCounterQr;
   final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
+    final cloudShop = cloudController.shop;
+    final trialDays = cloudShop?.plan.daysRemaining;
+    final trialExpired = cloudShop?.plan.isExpired ?? false;
+
     return Container(
       height: AppSpacing.topBarHeight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -265,12 +298,16 @@ class _TopUtilityBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
+          Flexible(
+            flex: 2,
             child: Row(
               children: [
-                Text(
-                  shopName.isEmpty ? 'Workstation' : shopName,
-                  style: AppTypography.caption,
+                Flexible(
+                  child: Text(
+                    shopName.isEmpty ? 'Workstation' : shopName,
+                    style: AppTypography.caption,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
@@ -289,81 +326,61 @@ class _TopUtilityBar extends StatelessWidget {
               ],
             ),
           ),
-          Wrap(
-            spacing: AppSpacing.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              StatusBadge(
-                label: 'Queue: $queueCount',
-                tone: queueCount > 0
-                    ? StatusBadgeTone.accent
-                    : StatusBadgeTone.neutral,
-              ),
-              InkWell(
-                onTap: onOpenSettings,
-                borderRadius: AppSpacing.borderRadiusXs,
-                child: StatusBadge(
-                  icon: printerReady
-                      ? Icons.print_outlined
-                      : Icons.print_disabled_outlined,
-                  label: printerLabel != null
-                      ? printerLabel!
-                      : 'Printer: Not detected',
-                  tone: printerLabel == null
-                      ? StatusBadgeTone.neutral
-                      : printerReady
-                      ? StatusBadgeTone.success
-                      : StatusBadgeTone.warning,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BottomStatusBar extends StatelessWidget {
-  const _BottomStatusBar({
-    required this.activeLabel,
-    required this.paperDefault,
-  });
-
-  final String activeLabel;
-  final String paperDefault;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: AppSpacing.statusBarHeight,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border),
-        ),
-      ),
-      child: Row(
-        children: [
+          const SizedBox(width: AppSpacing.sm),
           Flexible(
-            child: Text(
-              'PrintDesk by xweet  •  $activeLabel',
-              style: AppTypography.caption,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Flexible(
+            flex: 3,
             child: Align(
               alignment: Alignment.centerRight,
-              child: Text(
-                'Default Paper: $paperDefault  •  Offline Windows Engine',
-                style: AppTypography.caption,
-                overflow: TextOverflow.ellipsis,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                  OutlinedButton.icon(
+                    onPressed: onOpenCounterQr,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    icon: const Icon(Icons.qr_code_2, size: 15),
+                    label: Text(
+                      cloudShop == null
+                          ? 'Cloud QR'
+                          : trialExpired
+                              ? 'QR (Expired)'
+                              : 'QR • ${trialDays ?? 0}d left',
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  StatusBadge(
+                    label: 'Queue: $queueCount',
+                    tone: queueCount > 0
+                        ? StatusBadgeTone.accent
+                        : StatusBadgeTone.neutral,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  InkWell(
+                    onTap: onOpenSettings,
+                    borderRadius: AppSpacing.borderRadiusXs,
+                    child: StatusBadge(
+                      icon: printerReady
+                          ? Icons.print_outlined
+                          : Icons.print_disabled_outlined,
+                      label: printerLabel != null
+                          ? printerLabel!
+                          : 'Printer: Not detected',
+                      tone: printerLabel == null
+                          ? StatusBadgeTone.neutral
+                          : printerReady
+                              ? StatusBadgeTone.success
+                              : StatusBadgeTone.warning,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
+        ),
         ],
       ),
     );

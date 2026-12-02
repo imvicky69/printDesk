@@ -7,26 +7,26 @@ abstract final class AppSpacing {
   static const double xs = 8;
   static const double sm = 12;
   static const double md = 16;
-  static const double lg = 20;
-  static const double xl = 24;
-  static const double xxl = 32;
+  static const double lg = 24;
+  static const double xl = 28;
+  static const double xxl = 36;
 
   // Desktop chrome dimensions
-  static const double sidebarExpandedWidth = 224;
-  static const double sidebarCollapsedWidth = 64;
-  static const double topBarHeight = 52;
-  static const double statusBarHeight = 28;
-  static const double inspectorPanelWidth = 310;
+  static const double sidebarExpandedWidth = 228;
+  static const double sidebarCollapsedWidth = 68;
+  static const double topBarHeight = 54;
+  static const double statusBarHeight = 0;
+  static const double inspectorPanelWidth = 320;
 
-  // Compact control heights
-  static const double controlHeight = 34;
-  static const double compactButtonHeight = 32;
-  static const double navItemHeight = 36;
+  // Comfortable desktop control heights
+  static const double controlHeight = 38;
+  static const double compactButtonHeight = 36;
+  static const double navItemHeight = 38;
 
-  // Subtle corner radii (avoiding overly rounded cards)
-  static const double radiusXs = 4;
-  static const double radiusSm = 6;
-  static const double radiusMd = 8;
+  // Clean modern corner radii
+  static const double radiusXs = 6;
+  static const double radiusSm = 8;
+  static const double radiusMd = 10;
 
   static const BorderRadius borderRadiusXs = BorderRadius.all(
     Radius.circular(radiusXs),
@@ -40,5 +40,5 @@ abstract final class AppSpacing {
 
   // Responsive breakpoints for desktop windows
   static const double compactDesktopMaxWidth = 960;
-  static const double mediumDesktopMaxWidth = 1160;
+  static const double mediumDesktopMaxWidth = 1220;
 }
