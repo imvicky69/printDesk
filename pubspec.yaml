@@ -42,6 +42,7 @@ dependencies:
   image: ">=4.3.0 <4.8.0"
   ffi: ^2.2.0
   path: ^1.9.1
+  flutter_onnxruntime: ^1.10.0
 
 dev_dependencies:
   flutter_test:

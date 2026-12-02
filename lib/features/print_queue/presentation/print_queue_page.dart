@@ -167,8 +167,9 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
                       children: [
                         WorkspaceHeader(
                           title: 'Print Queue',
-                          subtitle:
-                              'Import PDF, JPG, or PNG files, inspect accurate sheet layout, and print directly.',
+                          subtitle: widget.controller.jobs.isEmpty
+                              ? 'Local Windows printing workspace.'
+                              : 'Inspect page layout, configure options, and print directly.',
                           badge: StatusBadge(
                             label: '${widget.controller.jobs.length} In Queue',
                             tone: widget.controller.jobs.isEmpty
@@ -183,17 +184,18 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
                               icon: const Icon(Icons.refresh, size: 16),
                               label: const Text('Refresh Printers'),
                             ),
-                            FilledButton.icon(
-                              onPressed: widget.controller.isImporting
-                                  ? null
-                                  : _pickAndImportFiles,
-                              icon: const Icon(Icons.add, size: 16),
-                              label: Text(
-                                widget.controller.isImporting
-                                    ? 'Importing...'
-                                    : 'Add Files',
+                            if (widget.controller.jobs.isNotEmpty)
+                              FilledButton.icon(
+                                onPressed: widget.controller.isImporting
+                                    ? null
+                                    : _pickAndImportFiles,
+                                icon: const Icon(Icons.add, size: 16),
+                                label: Text(
+                                  widget.controller.isImporting
+                                      ? 'Importing...'
+                                      : 'Add Files',
+                                ),
                               ),
-                            ),
                           ],
                         ),
                         if (widget.controller.lastImportMessage != null) ...[
@@ -204,20 +206,45 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
                           ),
                         ],
                         const SizedBox(height: AppSpacing.sm),
-                        _QueueToolbar(
-                          controller: widget.controller,
-                          searchController: _searchController,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Expanded(
-                          child: _buildWorkspaceBody(
-                            isWideThreePane: isWideThreePane,
-                            isMediumTwoPane: isMediumTwoPane,
-                            selectedJob: selectedJob,
-                            printers: printers,
-                            selectedPrinter: selectedPrinter,
+                        if (widget.controller.jobs.isEmpty)
+                          Expanded(
+                            child: SectionPanel(
+                              expandBody: true,
+                              child: EmptyStateView(
+                                icon: Icons.upload_file_outlined,
+                                title: 'Drop files to print',
+                                description:
+                                    'Drag & drop PDF, JPG, or PNG files here, or browse from this PC.',
+                                primaryAction: FilledButton.icon(
+                                  onPressed: widget.controller.isImporting
+                                      ? null
+                                      : _pickAndImportFiles,
+                                  icon: const Icon(Icons.add, size: 16),
+                                  label: Text(
+                                    widget.controller.isImporting
+                                        ? 'Importing...'
+                                        : 'Add Files',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        else ...[
+                          _QueueToolbar(
+                            controller: widget.controller,
+                            searchController: _searchController,
                           ),
-                        ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Expanded(
+                            child: _buildWorkspaceBody(
+                              isWideThreePane: isWideThreePane,
+                              isMediumTwoPane: isMediumTwoPane,
+                              selectedJob: selectedJob,
+                              printers: printers,
+                              selectedPrinter: selectedPrinter,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

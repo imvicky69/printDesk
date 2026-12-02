@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:printdesk/app/app.dart';
 import 'package:printdesk/app/navigation/app_destination.dart';
 import 'package:printdesk/app/navigation/app_shell_controller.dart';
+import 'package:printdesk/features/photo_studio/domain/background_removal_engine.dart';
 import 'package:printdesk/features/printing/data/local_settings_store.dart';
 import 'package:printdesk/features/printing/domain/print_job_config.dart';
 import 'package:printdesk/features/printing/domain/print_service.dart';
@@ -56,6 +57,34 @@ class _StubPrintEngine implements PrintSpoolerEngine {
   }
 }
 
+class _StubBgEngine implements BackgroundRemovalEngine {
+  @override
+  Future<BackgroundRemovalStatus> inspectStatus({
+    String? configuredModelPath,
+  }) async => const BackgroundRemovalStatus(
+    availability: BackgroundRemovalAvailability.modelMissing,
+    detail: 'Test stub: model missing',
+  );
+
+  @override
+  Future<String> downloadModel({
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+    bool Function()? isCancelled,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<BackgroundRemovalResult> removeBackground({
+    required Uint8List rgbaBytes,
+    required int width,
+    required int height,
+    required String modelPath,
+    void Function(String statusText, double progress)? onProgress,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<void> dispose() async {}
+}
+
 void main() {
   Future<void> setDesktopViewport(
     WidgetTester tester, {
@@ -71,6 +100,7 @@ void main() {
       printerService: _StubPrinterService(),
       printEngine: _StubPrintEngine(),
       settingsStore: MemoryLocalSettingsStore(),
+      backgroundRemovalEngine: _StubBgEngine(),
     );
   }
 
@@ -84,9 +114,8 @@ void main() {
 
     expect(find.text('PrintDesk'), findsOneWidget);
     expect(find.text('by xweet'), findsOneWidget);
-    expect(find.text('Print queue is empty'), findsOneWidget);
-    expect(find.text('No document selected'), findsOneWidget);
-    expect(find.text('No job selected'), findsOneWidget);
+    expect(find.text('Drop files to print'), findsOneWidget);
+    expect(find.text('Add Files'), findsOneWidget);
     expect(find.text('Office LaserJet'), findsOneWidget);
   });
 
@@ -110,7 +139,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nav_photoStudio')));
     await tester.pumpAndSettle();
-    expect(find.text('No portrait loaded'), findsOneWidget);
+    expect(find.text('Upload a portrait photo'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav_documentTools')));
     await tester.pumpAndSettle();

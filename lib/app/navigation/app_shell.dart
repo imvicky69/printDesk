@@ -10,6 +10,9 @@ import '../../features/document_tools/presentation/document_tools_page.dart';
 import '../../features/history/presentation/history_controller.dart';
 import '../../features/history/presentation/history_page.dart';
 import '../../features/overview/presentation/overview_page.dart';
+import '../../features/photo_studio/data/rmbg_onnx_engine.dart';
+import '../../features/photo_studio/domain/background_removal_engine.dart';
+import '../../features/photo_studio/presentation/photo_studio_controller.dart';
 import '../../features/photo_studio/presentation/photo_studio_page.dart';
 import '../../features/print_queue/presentation/print_queue_controller.dart';
 import '../../features/print_queue/presentation/print_queue_page.dart';
@@ -31,6 +34,7 @@ class AppShell extends StatefulWidget {
     this.printerService,
     this.printEngine,
     this.settingsStore,
+    this.backgroundRemovalEngine,
     this.autoInitializeSettings = true,
   });
 
@@ -38,6 +42,7 @@ class AppShell extends StatefulWidget {
   final PrinterDiscoveryService? printerService;
   final PrintSpoolerEngine? printEngine;
   final LocalSettingsStore? settingsStore;
+  final BackgroundRemovalEngine? backgroundRemovalEngine;
   final bool autoInitializeSettings;
 
   @override
@@ -52,6 +57,7 @@ class _AppShellState extends State<AppShell> {
   late final HistoryController _historyController;
   late final SettingsController _settingsController;
   late final PrintQueueController _printQueueController;
+  late final PhotoStudioController _photoStudioController;
 
   @override
   void initState() {
@@ -71,9 +77,21 @@ class _AppShellState extends State<AppShell> {
       printEngine: _printEngine,
       printerService: _printerService,
     );
+    _photoStudioController = PhotoStudioController(
+      settingsController: _settingsController,
+      printQueueController: _printQueueController,
+      backgroundRemovalEngine:
+          widget.backgroundRemovalEngine ?? RmbgOnnxEngine(),
+    );
 
     if (widget.autoInitializeSettings) {
-      _settingsController.initialize();
+      _settingsController.initialize().then((_) {
+        if (mounted) {
+          _photoStudioController.initialize();
+        }
+      });
+    } else {
+      _photoStudioController.initialize();
     }
   }
 
@@ -82,6 +100,7 @@ class _AppShellState extends State<AppShell> {
     if (_ownsShellController) {
       _shellController.dispose();
     }
+    _photoStudioController.dispose();
     _printQueueController.dispose();
     _settingsController.dispose();
     _historyController.dispose();
@@ -102,7 +121,11 @@ class _AppShellState extends State<AppShell> {
         onOpenSettings: () =>
             _shellController.selectDestination(AppDestination.settings),
       ),
-      AppDestination.photoStudio => const PhotoStudioPage(),
+      AppDestination.photoStudio => PhotoStudioPage(
+        controller: _photoStudioController,
+        onGoToQueue: () =>
+            _shellController.selectDestination(AppDestination.printQueue),
+      ),
       AppDestination.documentTools => const DocumentToolsPage(),
       AppDestination.history => HistoryPage(
         controller: _historyController,

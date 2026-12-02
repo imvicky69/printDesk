@@ -34,6 +34,7 @@ class SettingsController extends ChangeNotifier {
   String get bwPerPageRate => _data.bwPerPageRate;
   String get colorPerPageRate => _data.colorPerPageRate;
   String get passportSheetRate => _data.passportSheetRate;
+  String? get rmbgModelPath => _data.rmbgModelPath;
 
   List<PrinterDevice> get printers => _printers;
   bool get isLoadingPrinters => _isLoadingPrinters;
@@ -202,5 +203,15 @@ class SettingsController extends ChangeNotifier {
     _data = _data.copyWith(passportSheetRate: value);
     notifyListeners();
     _store.saveSettings(_data);
+  }
+
+  Future<void> setRmbgModelPath(String? path) async {
+    if (path == null || path.isEmpty) {
+      _data = _data.copyWith(clearRmbgModelPath: true);
+    } else {
+      _data = _data.copyWith(rmbgModelPath: path);
+    }
+    notifyListeners();
+    await _store.saveSettings(_data);
   }
 }

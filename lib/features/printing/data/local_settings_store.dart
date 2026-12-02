@@ -18,6 +18,7 @@ class PersistedSettingsData {
     this.bwPerPageRate = '',
     this.colorPerPageRate = '',
     this.passportSheetRate = '',
+    this.rmbgModelPath,
   });
 
   final String shopName;
@@ -31,6 +32,7 @@ class PersistedSettingsData {
   final String bwPerPageRate;
   final String colorPerPageRate;
   final String passportSheetRate;
+  final String? rmbgModelPath;
 
   PersistedSettingsData copyWith({
     String? shopName,
@@ -45,6 +47,8 @@ class PersistedSettingsData {
     String? bwPerPageRate,
     String? colorPerPageRate,
     String? passportSheetRate,
+    String? rmbgModelPath,
+    bool clearRmbgModelPath = false,
   }) {
     return PersistedSettingsData(
       shopName: shopName ?? this.shopName,
@@ -60,6 +64,9 @@ class PersistedSettingsData {
       bwPerPageRate: bwPerPageRate ?? this.bwPerPageRate,
       colorPerPageRate: colorPerPageRate ?? this.colorPerPageRate,
       passportSheetRate: passportSheetRate ?? this.passportSheetRate,
+      rmbgModelPath: clearRmbgModelPath
+          ? null
+          : (rmbgModelPath ?? this.rmbgModelPath),
     );
   }
 
@@ -75,6 +82,7 @@ class PersistedSettingsData {
     'bwPerPageRate': bwPerPageRate,
     'colorPerPageRate': colorPerPageRate,
     'passportSheetRate': passportSheetRate,
+    'rmbgModelPath': rmbgModelPath,
   };
 
   factory PersistedSettingsData.fromJson(Map<String, dynamic> json) {
@@ -91,6 +99,7 @@ class PersistedSettingsData {
       bwPerPageRate: (json['bwPerPageRate'] as String?) ?? '',
       colorPerPageRate: (json['colorPerPageRate'] as String?) ?? '',
       passportSheetRate: (json['passportSheetRate'] as String?) ?? '',
+      rmbgModelPath: json['rmbgModelPath'] as String?,
     );
   }
 }

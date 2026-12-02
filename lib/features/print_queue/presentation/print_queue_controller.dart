@@ -221,6 +221,43 @@ class PrintQueueController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Enqueues an already-rendered PDF (e.g. from Photo Studio) without
+  /// re-rasterizing through platform channels.
+  void enqueueGeneratedPdf({
+    required String filePath,
+    required String fileName,
+    required Uint8List pdfBytes,
+    required int pageCount,
+    Uint8List? thumbnailPng,
+    PaperSizeOption? preferredPaper,
+  }) {
+    final id = 'JOB-${_nextIdCounter.toString().padLeft(4, '0')}';
+    _nextIdCounter++;
+
+    final defaultConfig = _settingsController.buildDefaultJobConfig();
+    final config = preferredPaper != null
+        ? defaultConfig.copyWith(paperSize: preferredPaper)
+        : defaultConfig;
+
+    final job = PrintJob(
+      id: id,
+      fileName: fileName,
+      filePath: filePath,
+      format: DocumentSourceFormat.pdf,
+      fileSizeBytes: pdfBytes.length,
+      pageCount: pageCount,
+      thumbnailPng: thumbnailPng,
+      pdfBytes: pdfBytes,
+      imageBytes: null,
+      config: config,
+      status: PrintJobStatus.queued,
+      createdAt: DateTime.now(),
+    );
+    _jobs.add(job);
+    _selectedJobId = job.id;
+    notifyListeners();
+  }
+
   @visibleForTesting
   void addPreparedJob(PrintJob job) {
     _jobs.add(job);

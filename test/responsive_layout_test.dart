@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:printdesk/app/app.dart';
 import 'package:printdesk/app/navigation/app_destination.dart';
 import 'package:printdesk/app/navigation/app_shell_controller.dart';
+import 'package:printdesk/features/photo_studio/domain/background_removal_engine.dart';
 import 'package:printdesk/features/printing/data/local_settings_store.dart';
 import 'package:printdesk/features/printing/domain/print_job_config.dart';
 import 'package:printdesk/features/printing/domain/print_service.dart';
@@ -36,6 +37,34 @@ class _NoopPrintEngine implements PrintSpoolerEngine {
   }
 }
 
+class _StubBgEngine implements BackgroundRemovalEngine {
+  @override
+  Future<BackgroundRemovalStatus> inspectStatus({
+    String? configuredModelPath,
+  }) async => const BackgroundRemovalStatus(
+    availability: BackgroundRemovalAvailability.modelMissing,
+    detail: 'Model missing in test',
+  );
+
+  @override
+  Future<String> downloadModel({
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+    bool Function()? isCancelled,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<BackgroundRemovalResult> removeBackground({
+    required Uint8List rgbaBytes,
+    required int width,
+    required int height,
+    required String modelPath,
+    void Function(String statusText, double progress)? onProgress,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<void> dispose() async {}
+}
+
 void main() {
   const monitorSizes = <String, Size>{
     'Small Legacy (800x600)': Size(800, 600),
@@ -61,6 +90,7 @@ void main() {
             printerService: _EmptyPrinterService(),
             printEngine: _NoopPrintEngine(),
             settingsStore: MemoryLocalSettingsStore(),
+            backgroundRemovalEngine: _StubBgEngine(),
           ),
         );
         await tester.pumpAndSettle();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/photo_studio/domain/background_removal_engine.dart';
 import '../features/printing/data/local_settings_store.dart';
 import '../features/printing/domain/print_service.dart';
 import 'navigation/app_shell.dart';
@@ -14,6 +15,7 @@ class PrintDeskApp extends StatelessWidget {
     this.printerService,
     this.printEngine,
     this.settingsStore,
+    this.backgroundRemovalEngine,
     this.autoInitializeSettings = true,
   });
 
@@ -21,6 +23,7 @@ class PrintDeskApp extends StatelessWidget {
   final PrinterDiscoveryService? printerService;
   final PrintSpoolerEngine? printEngine;
   final LocalSettingsStore? settingsStore;
+  final BackgroundRemovalEngine? backgroundRemovalEngine;
   final bool autoInitializeSettings;
 
   @override
@@ -34,6 +37,7 @@ class PrintDeskApp extends StatelessWidget {
         printerService: printerService,
         printEngine: printEngine,
         settingsStore: settingsStore,
+        backgroundRemovalEngine: backgroundRemovalEngine,
         autoInitializeSettings: autoInitializeSettings,
       ),
     );
