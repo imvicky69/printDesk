@@ -76,9 +76,40 @@ class _ShopLoginPageState extends State<ShopLoginPage> {
                       if (!wide) {
                         return Padding(
                           padding: const EdgeInsets.all(AppSpacing.xl),
-                          child: isOnboarding
-                              ? _buildOnboardingForm(c)
-                              : _buildAuthForm(c),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surface,
+                                      borderRadius: AppSpacing.borderRadiusSm,
+                                      border: Border.all(color: AppColors.border),
+                                    ),
+                                    child: Image.asset(
+                                      'assets/images/printdesk_mark.png',
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs + 2),
+                                  const Text(
+                                    'PrintDesk by xweet',
+                                    style: AppTypography.sectionTitle,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              if (isOnboarding)
+                                _buildOnboardingForm(c)
+                              else
+                                _buildAuthForm(c),
+                            ],
+                          ),
                         );
                       }
                       return IntrinsicHeight(
@@ -400,16 +431,16 @@ class _BrandShowcasePanel extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 36,
-                    height: 36,
+                    width: 40,
+                    height: 40,
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: AppColors.accent,
+                      color: Colors.white,
                       borderRadius: AppSpacing.borderRadiusSm,
                     ),
-                    child: const Icon(
-                      Icons.print_rounded,
-                      color: Colors.white,
-                      size: 20,
+                    child: Image.asset(
+                      'assets/images/printdesk_mark.png',
+                      fit: BoxFit.contain,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),

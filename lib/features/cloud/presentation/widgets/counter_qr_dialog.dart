@@ -78,6 +78,21 @@ class CounterQrDialog extends StatelessWidget {
                 children: [
                   Row(
                     children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: AppSpacing.borderRadiusSm,
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Image.asset(
+                          'assets/images/printdesk_mark.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs + 2),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,6 +100,7 @@ class CounterQrDialog extends StatelessWidget {
                             Text(
                               shop.shopName,
                               style: AppTypography.sectionTitle,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             Text(
                               'Customer Counter QR Code',
@@ -93,10 +109,11 @@ class CounterQrDialog extends StatelessWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.xs),
                       StatusBadge(
                         label: plan.isExpired
                             ? 'Plan Expired'
-                            : '${plan.daysRemaining}d left (${plan.planName})',
+                            : '${plan.daysRemaining}d left',
                         tone: plan.isExpired
                             ? StatusBadgeTone.warning
                             : StatusBadgeTone.accent,

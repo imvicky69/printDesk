@@ -114,16 +114,17 @@ class _BrandHeader extends StatelessWidget {
               collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 30,
+              height: 30,
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: AppColors.accent,
+                color: AppColors.surface,
                 borderRadius: AppSpacing.borderRadiusSm,
+                border: Border.all(color: AppColors.border),
               ),
-              child: const Icon(
-                Icons.print_rounded,
-                size: 16,
-                color: AppColors.onAccent,
+              child: Image.asset(
+                'assets/images/printdesk_mark.png',
+                fit: BoxFit.contain,
               ),
             ),
             if (!collapsed) ...[
