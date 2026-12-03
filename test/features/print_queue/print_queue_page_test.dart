@@ -125,6 +125,19 @@ void main() {
     expect(find.text('Print Preview'), findsOneWidget);
     expect(find.text('Print Configuration'), findsOneWidget);
 
+    // Quick rotate button updates job config without moving/zooming preview.
+    await tester.tap(find.text('+90°'));
+    await tester.pumpAndSettle();
+    expect(queue.selectedJob!.config.rotationQuarterTurns, 1);
+
+    // Switch to Customize tab inside config panel.
+    await tester.tap(find.textContaining('Customize'));
+    await tester.pumpAndSettle();
+    expect(find.text('PAGE ROTATION'), findsOneWidget);
+    expect(find.text('Crisp Scan'), findsOneWidget);
+    await tester.tap(find.text('Setup'));
+    await tester.pumpAndSettle();
+
     final printBtn = find.text('Print 1 Page(s) × 1');
     expect(printBtn, findsOneWidget);
     await tester.ensureVisible(printBtn);

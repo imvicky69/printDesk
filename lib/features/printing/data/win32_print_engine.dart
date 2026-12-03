@@ -163,7 +163,6 @@ class Win32PrintEngine implements PrintSpoolerEngine {
                 zeroBasedPageIndex: pageIndex,
                 config: constrainedConfig,
                 printDpi: renderDpi,
-                marginPt: 0.0,
               );
 
               _blitPageToDc(

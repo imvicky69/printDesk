@@ -10,7 +10,9 @@ import 'package:printdesk/features/printing/data/page_range_parser.dart';
 import 'package:printdesk/features/printing/domain/print_job_config.dart';
 import 'package:printdesk/features/printing/domain/printer_device.dart';
 
-/// Compact right-hand configuration & dispatch panel for the selected print job.
+enum _ConfigTab { setup, customize }
+
+/// Right-hand configuration & document editing panel for the selected print job.
 class PrintConfigPanel extends StatefulWidget {
   const PrintConfigPanel({
     required this.job,
@@ -40,6 +42,7 @@ class PrintConfigPanel extends StatefulWidget {
 class _PrintConfigPanelState extends State<PrintConfigPanel> {
   late final TextEditingController _pageRangeController;
   String? _boundJobId;
+  _ConfigTab _activeTab = _ConfigTab.setup;
 
   @override
   void initState() {
@@ -71,14 +74,14 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
     if (job == null) {
       return SectionPanel(
         title: 'Print Configuration',
-        subtitle: 'Printer, paper, layout, and dispatch',
+        subtitle: 'Printer, paper, layout, and edits',
         expandBody: widget.expandBody,
         child: const EmptyStateView(
           compact: true,
           icon: Icons.tune_outlined,
           title: 'No job selected',
           description:
-              'Select a queued file to choose printer, copies, page range, paper size, and duplex options.',
+              'Select a queued file to configure printer, copies, page framing, and scan enhancement.',
         ),
       );
     }
@@ -101,7 +104,7 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
     final canDispatch =
         !isSending && printerAvailable && pageRangeValidation.isValid;
 
-    final scrollableFields = Column(
+    final setupFields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _FieldLabel(
@@ -345,18 +348,254 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
                 }
               : null,
         ),
-        const SizedBox(height: AppSpacing.xs + 2),
-        const _FieldLabel('SCALING'),
+      ],
+    );
+
+    final customizeFields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FieldLabel(
+          'PAGE ROTATION',
+          trailing: Text(
+            '${config.rotationQuarterTurns * 90}°',
+            style: AppTypography.mono,
+          ),
+        ),
         const SizedBox(height: 4),
-        _SegmentedPair<PrintScaleMode>(
-          leftValue: PrintScaleMode.fitToPage,
-          leftLabel: 'Fit to page',
-          rightValue: PrintScaleMode.actualSize,
-          rightLabel: 'Actual size',
-          selected: config.scaleMode,
+        _RotationRow(
+          selectedTurns: config.rotationQuarterTurns,
           enabled: !isSending,
-          onChanged: (value) =>
-              widget.onConfigChanged(config.copyWith(scaleMode: value)),
+          onChanged: (turns) => widget.onConfigChanged(
+            config.copyWith(rotationQuarterTurns: turns),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        const _FieldLabel('PAPER MARGINS'),
+        const SizedBox(height: 4),
+        _MarginPresetRow(
+          selectedMm: config.marginMm,
+          enabled: !isSending,
+          onChanged: (mm) =>
+              widget.onConfigChanged(config.copyWith(marginMm: mm)),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _FieldLabel(
+          'CONTENT SCALE',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${config.customScalePercent}%',
+                style: AppTypography.mono,
+              ),
+              if (config.customScalePercent != 100) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: isSending
+                      ? null
+                      : () => widget.onConfigChanged(
+                            config.copyWith(customScalePercent: 100),
+                          ),
+                  child: Text(
+                    'Reset',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 2.5,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+          ),
+          child: Slider(
+            value: config.customScalePercent.toDouble(),
+            min: 50,
+            max: 160,
+            divisions: 22,
+            onChanged: isSending
+                ? null
+                : (v) => widget.onConfigChanged(
+                      config.copyWith(customScalePercent: v.round()),
+                    ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        _FieldLabel(
+          'POSITION OFFSET (MM)',
+          trailing: (config.offsetXMm.abs() > 0.1 ||
+                  config.offsetYMm.abs() > 0.1)
+              ? InkWell(
+                  onTap: isSending
+                      ? null
+                      : () => widget.onConfigChanged(
+                            config.copyWith(offsetXMm: 0.0, offsetYMm: 0.0),
+                          ),
+                  child: Text(
+                    'Center',
+                    style:
+                        AppTypography.caption.copyWith(color: AppColors.accent),
+                  ),
+                )
+              : null,
+        ),
+        Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(
+                'X ${config.offsetXMm.round()}',
+                style: AppTypography.mono.copyWith(fontSize: 10.5),
+              ),
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2.5,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                ),
+                child: Slider(
+                  value: config.offsetXMm,
+                  min: -20,
+                  max: 20,
+                  divisions: 40,
+                  onChanged: isSending
+                      ? null
+                      : (v) => widget.onConfigChanged(
+                            config.copyWith(offsetXMm: v),
+                          ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(
+                'Y ${config.offsetYMm.round()}',
+                style: AppTypography.mono.copyWith(fontSize: 10.5),
+              ),
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2.5,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                ),
+                child: Slider(
+                  value: config.offsetYMm,
+                  min: -20,
+                  max: 20,
+                  divisions: 40,
+                  onChanged: isSending
+                      ? null
+                      : (v) => widget.onConfigChanged(
+                            config.copyWith(offsetYMm: v),
+                          ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        _FieldLabel(
+          'SCAN / TONE ENHANCE',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: isSending
+                    ? null
+                    : () => widget.onConfigChanged(
+                          config.copyWith(brightness: 8, contrast: 24),
+                        ),
+                child: Text(
+                  'Crisp Scan',
+                  style: AppTypography.caption.copyWith(color: AppColors.accent),
+                ),
+              ),
+              if (config.brightness != 0 || config.contrast != 0) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: isSending
+                      ? null
+                      : () => widget.onConfigChanged(
+                            config.copyWith(brightness: 0, contrast: 0),
+                          ),
+                  child: Text(
+                    'Reset',
+                    style: AppTypography.caption,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Row(
+          children: [
+            SizedBox(
+              width: 56,
+              child: Text(
+                'Bright ${config.brightness >= 0 ? '+${config.brightness}' : '${config.brightness}'}',
+                style: AppTypography.caption,
+              ),
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2.5,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                ),
+                child: Slider(
+                  value: config.brightness.toDouble(),
+                  min: -30,
+                  max: 30,
+                  divisions: 24,
+                  onChanged: isSending
+                      ? null
+                      : (v) => widget.onConfigChanged(
+                            config.copyWith(brightness: v.round()),
+                          ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            SizedBox(
+              width: 56,
+              child: Text(
+                'Contrast ${config.contrast >= 0 ? '+${config.contrast}' : '${config.contrast}'}',
+                style: AppTypography.caption,
+              ),
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2.5,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                ),
+                child: Slider(
+                  value: config.contrast.toDouble(),
+                  min: -30,
+                  max: 30,
+                  divisions: 24,
+                  onChanged: isSending
+                      ? null
+                      : (v) => widget.onConfigChanged(
+                            config.copyWith(contrast: v.round()),
+                          ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -401,9 +640,12 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
       ],
     );
 
+    final activeFields =
+        _activeTab == _ConfigTab.setup ? setupFields : customizeFields;
+
     return SectionPanel(
       title: 'Print Configuration',
-      subtitle: job.fileName,
+      subtitle: job.displayFileName,
       expandBody: widget.expandBody,
       trailing: StatusBadge(
         label: job.status.label,
@@ -418,7 +660,17 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: SingleChildScrollView(child: scrollableFields)),
+                _SegmentedPair<_ConfigTab>(
+                  leftValue: _ConfigTab.setup,
+                  leftLabel: 'Setup',
+                  rightValue: _ConfigTab.customize,
+                  rightLabel: config.hasLayoutEdits ? 'Customize •' : 'Customize',
+                  selected: _activeTab,
+                  enabled: true,
+                  onChanged: (tab) => setState(() => _activeTab = tab),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(child: SingleChildScrollView(child: activeFields)),
                 const SizedBox(height: AppSpacing.xs),
                 actionFooter,
               ],
@@ -426,11 +678,107 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                scrollableFields,
+                _SegmentedPair<_ConfigTab>(
+                  leftValue: _ConfigTab.setup,
+                  leftLabel: 'Setup',
+                  rightValue: _ConfigTab.customize,
+                  rightLabel: config.hasLayoutEdits ? 'Customize •' : 'Customize',
+                  selected: _activeTab,
+                  enabled: true,
+                  onChanged: (tab) => setState(() => _activeTab = tab),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                activeFields,
                 const SizedBox(height: AppSpacing.sm),
                 actionFooter,
               ],
             ),
+    );
+  }
+}
+
+class _RotationRow extends StatelessWidget {
+  const _RotationRow({
+    required this.selectedTurns,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final int selectedTurns;
+  final bool enabled;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: AppSpacing.controlHeight,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppSpacing.borderRadiusSm,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          for (var turns = 0; turns < 4; turns++) ...[
+            if (turns > 0) const SizedBox(width: 2),
+            Expanded(
+              child: _SegmentButton(
+                label: '${turns * 90}°',
+                selected: selectedTurns == turns,
+                enabled: enabled,
+                onTap: () => onChanged(turns),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MarginPresetRow extends StatelessWidget {
+  const _MarginPresetRow({
+    required this.selectedMm,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final double selectedMm;
+  final bool enabled;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const presets = <(String, double)>[
+      ('Edge 0mm', 0.0),
+      ('Narrow 4mm', 4.0),
+      ('Wide 10mm', 10.0),
+    ];
+
+    return Container(
+      height: AppSpacing.controlHeight,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppSpacing.borderRadiusSm,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < presets.length; i++) ...[
+            if (i > 0) const SizedBox(width: 2),
+            Expanded(
+              child: _SegmentButton(
+                label: presets[i].$1,
+                selected: (selectedMm - presets[i].$2).abs() < 0.6,
+                enabled: enabled,
+                onTap: () => onChanged(presets[i].$2),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

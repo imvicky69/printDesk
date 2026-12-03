@@ -25,12 +25,14 @@ class PrintQueuePage extends StatefulWidget {
     required this.controller,
     required this.settingsController,
     required this.onOpenSettings,
+    this.onOpenImageInPhotoStudio,
     super.key,
   });
 
   final PrintQueueController controller;
   final SettingsController settingsController;
   final VoidCallback onOpenSettings;
+  final ValueChanged<String>? onOpenImageInPhotoStudio;
 
   @override
   State<PrintQueuePage> createState() => _PrintQueuePageState();
@@ -154,9 +156,10 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
               final padding = ResponsiveLayout.pagePaddingForWidth(
                 constraints.maxWidth,
               );
-              final isWideThreePane = constraints.maxWidth >= 1180;
+              // Enable 3-pane layout across all standard laptops & desktops.
+              final isWideThreePane = constraints.maxWidth >= 900;
               final isMediumTwoPane =
-                  constraints.maxWidth >= 860 && constraints.maxWidth < 1180;
+                  constraints.maxWidth >= 700 && constraints.maxWidth < 900;
 
               return Stack(
                 children: [
@@ -165,48 +168,33 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        WorkspaceHeader(
-                          title: 'Print Queue',
-                          subtitle: widget.controller.jobs.isEmpty
-                              ? 'Local Windows printing workspace.'
-                              : 'Inspect page layout, configure options, and print directly.',
-                          badge: StatusBadge(
-                            label: '${widget.controller.jobs.length} In Queue',
-                            tone: widget.controller.jobs.isEmpty
-                                ? StatusBadgeTone.neutral
-                                : StatusBadgeTone.accent,
-                          ),
-                          actions: [
-                            OutlinedButton.icon(
-                              onPressed: widget.settingsController.isLoadingPrinters
-                                  ? null
-                                  : widget.settingsController.refreshPrinters,
-                              icon: const Icon(Icons.refresh, size: 16),
-                              label: const Text('Refresh Printers'),
+                        if (widget.controller.jobs.isEmpty) ...[
+                          WorkspaceHeader(
+                            title: 'Print Queue',
+                            subtitle: 'Local Windows printing workspace.',
+                            badge: const StatusBadge(
+                              label: '0 In Queue',
+                              tone: StatusBadgeTone.neutral,
                             ),
-                            if (widget.controller.jobs.isNotEmpty)
-                              FilledButton.icon(
-                                onPressed: widget.controller.isImporting
+                            actions: [
+                              OutlinedButton.icon(
+                                onPressed:
+                                    widget.settingsController.isLoadingPrinters
                                     ? null
-                                    : _pickAndImportFiles,
-                                icon: const Icon(Icons.add, size: 16),
-                                label: Text(
-                                  widget.controller.isImporting
-                                      ? 'Importing...'
-                                      : 'Add Files',
-                                ),
+                                    : widget.settingsController.refreshPrinters,
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: const Text('Refresh Printers'),
                               ),
-                          ],
-                        ),
-                        if (widget.controller.lastImportMessage != null) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          _ImportAlertBar(
-                            message: widget.controller.lastImportMessage!,
-                            onDismiss: widget.controller.clearImportMessage,
+                            ],
                           ),
-                        ],
-                        const SizedBox(height: AppSpacing.sm),
-                        if (widget.controller.jobs.isEmpty)
+                          if (widget.controller.lastImportMessage != null) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            _ImportAlertBar(
+                              message: widget.controller.lastImportMessage!,
+                              onDismiss: widget.controller.clearImportMessage,
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.sm),
                           Expanded(
                             child: SectionPanel(
                               expandBody: true,
@@ -228,12 +216,24 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
                                 ),
                               ),
                             ),
-                          )
-                        else ...[
+                          ),
+                        ] else ...[
                           _QueueToolbar(
                             controller: widget.controller,
                             searchController: _searchController,
+                            isLoadingPrinters:
+                                widget.settingsController.isLoadingPrinters,
+                            onRefreshPrinters:
+                                widget.settingsController.refreshPrinters,
+                            onAddFiles: _pickAndImportFiles,
                           ),
+                          if (widget.controller.lastImportMessage != null) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            _ImportAlertBar(
+                              message: widget.controller.lastImportMessage!,
+                              onDismiss: widget.controller.clearImportMessage,
+                            ),
+                          ],
                           const SizedBox(height: AppSpacing.sm),
                           Expanded(
                             child: _buildWorkspaceBody(
@@ -307,6 +307,14 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
     final previewPanel = JobPreviewPanel(
       job: selectedJob,
       expandBody: isWideThreePane || isMediumTwoPane,
+      onConfigChanged: selectedJob == null
+          ? null
+          : (updated) => widget.controller.updateJobConfig(selectedJob.id, updated),
+      onOpenInPhotoStudio: (selectedJob != null &&
+              selectedJob.isImage &&
+              widget.onOpenImageInPhotoStudio != null)
+          ? () => widget.onOpenImageInPhotoStudio!(selectedJob.filePath)
+          : null,
     );
 
     final configPanel = PrintConfigPanel(
@@ -336,11 +344,11 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(width: 288, child: queuePanel),
+          SizedBox(width: 256, child: queuePanel),
           const SizedBox(width: AppSpacing.sm),
           Expanded(child: previewPanel),
           const SizedBox(width: AppSpacing.sm),
-          SizedBox(width: 324, child: configPanel),
+          SizedBox(width: 306, child: configPanel),
         ],
       );
     }
@@ -349,7 +357,7 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(width: 268, child: queuePanel),
+          SizedBox(width: 244, child: queuePanel),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: SingleChildScrollView(
@@ -397,16 +405,31 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: 260, child: _QueueListPanel(
-            controller: widget.controller,
-            onAddFilesPressed: _pickAndImportFiles,
-            onQuickPrint: _handlePrintJob,
-            expandBody: true,
-          )),
+          SizedBox(
+            height: 240,
+            child: _QueueListPanel(
+              controller: widget.controller,
+              onAddFilesPressed: _pickAndImportFiles,
+              onQuickPrint: _handlePrintJob,
+              expandBody: true,
+            ),
+          ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
             height: 320,
-            child: JobPreviewPanel(job: selectedJob, expandBody: true),
+            child: JobPreviewPanel(
+              job: selectedJob,
+              expandBody: true,
+              onConfigChanged: selectedJob == null
+                  ? null
+                  : (updated) =>
+                      widget.controller.updateJobConfig(selectedJob.id, updated),
+              onOpenInPhotoStudio: (selectedJob != null &&
+                      selectedJob.isImage &&
+                      widget.onOpenImageInPhotoStudio != null)
+                  ? () => widget.onOpenImageInPhotoStudio!(selectedJob.filePath)
+                  : null,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           PrintConfigPanel(
@@ -490,10 +513,16 @@ class _QueueToolbar extends StatelessWidget {
   const _QueueToolbar({
     required this.controller,
     required this.searchController,
+    required this.isLoadingPrinters,
+    required this.onRefreshPrinters,
+    required this.onAddFiles,
   });
 
   final PrintQueueController controller;
   final TextEditingController searchController;
+  final bool isLoadingPrinters;
+  final VoidCallback onRefreshPrinters;
+  final VoidCallback onAddFiles;
 
   @override
   Widget build(BuildContext context) {
@@ -509,7 +538,7 @@ class _QueueToolbar extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 680;
+          final isNarrow = constraints.maxWidth < 760;
           final filterRow = Wrap(
             spacing: AppSpacing.xxs,
             runSpacing: AppSpacing.xxs,
@@ -524,30 +553,63 @@ class _QueueToolbar extends StatelessWidget {
             ],
           );
 
-          final searchField = SizedBox(
-            width: isNarrow ? double.infinity : 250,
-            height: 32,
-            child: TextField(
-              controller: searchController,
-              onChanged: controller.setSearchQuery,
-              style: AppTypography.body,
-              decoration: const InputDecoration(
-                hintText: 'Search filename or job ID...',
-                prefixIcon: Icon(
-                  Icons.search,
-                  size: 16,
-                  color: AppColors.textMuted,
-                ),
-                prefixIconConstraints: BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 32,
-                ),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 6,
+          final actionGroup = Row(
+            mainAxisSize: isNarrow ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              Expanded(
+                flex: isNarrow ? 1 : 0,
+                child: SizedBox(
+                  width: isNarrow ? null : 210,
+                  height: 32,
+                  child: TextField(
+                    controller: searchController,
+                    onChanged: controller.setSearchQuery,
+                    style: AppTypography.body,
+                    decoration: const InputDecoration(
+                      hintText: 'Search files or #token...',
+                      prefixIcon: Icon(
+                        Icons.search,
+                        size: 16,
+                        color: AppColors.textMuted,
+                      ),
+                      prefixIconConstraints: BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                tooltip: 'Refresh Printers',
+                onPressed: isLoadingPrinters ? null : onRefreshPrinters,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(32, 32),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppSpacing.borderRadiusSm,
+                    side: BorderSide(color: AppColors.border),
+                  ),
+                ),
+                icon: const Icon(Icons.refresh, size: 16),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              FilledButton.icon(
+                onPressed: controller.isImporting ? null : onAddFiles,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                icon: const Icon(Icons.add, size: 16),
+                label: Text(
+                  controller.isImporting ? 'Importing...' : 'Add Files',
+                ),
+              ),
+            ],
           );
 
           if (isNarrow) {
@@ -556,7 +618,7 @@ class _QueueToolbar extends StatelessWidget {
               children: [
                 filterRow,
                 const SizedBox(height: AppSpacing.xs),
-                searchField,
+                actionGroup,
               ],
             );
           }
@@ -565,7 +627,7 @@ class _QueueToolbar extends StatelessWidget {
             children: [
               Expanded(child: filterRow),
               const SizedBox(width: AppSpacing.sm),
-              searchField,
+              actionGroup,
             ],
           );
         },
@@ -741,14 +803,42 @@ class _QueueJobTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      job.fileName,
-                      style: AppTypography.label.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        if (job.counterToken != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            margin: const EdgeInsets.only(right: 5),
+                            decoration: BoxDecoration(
+                              color: AppColors.accentTint,
+                              borderRadius: AppSpacing.borderRadiusXs,
+                              border: Border.all(color: AppColors.accentBorder),
+                            ),
+                            child: Text(
+                              job.counterToken!,
+                              style: AppTypography.mono.copyWith(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                        Expanded(
+                          child: Text(
+                            job.displayFileName,
+                            style: AppTypography.label.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -759,14 +849,19 @@ class _QueueJobTile extends StatelessWidget {
                     const SizedBox(height: 5),
                     Row(
                       children: [
-                        StatusBadge(
-                          label: job.spoolerJobId != null &&
-                                  job.status == PrintJobStatus.spoolerAccepted
-                              ? 'Spooler #${job.spoolerJobId}'
-                              : job.status.label,
-                          tone: statusTone,
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: StatusBadge(
+                              label: job.spoolerJobId != null &&
+                                      job.status == PrintJobStatus.spoolerAccepted
+                                  ? 'Spooler #${job.spoolerJobId}'
+                                  : job.status.label,
+                              tone: statusTone,
+                            ),
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 4),
                         if (job.status != PrintJobStatus.printing) ...[
                           InkWell(
                             onTap: onPrint,

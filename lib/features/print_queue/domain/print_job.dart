@@ -48,6 +48,10 @@ class PrintJob {
     this.printAttempts = 0,
   });
 
+  static final RegExp _cloudPrefixRegex = RegExp(
+    r'^(\d{1,4})_(\d{10,16})_(.+)$',
+  );
+
   final String id;
   final String fileName;
   final String filePath;
@@ -65,6 +69,23 @@ class PrintJob {
   final String? lastError;
   final DateTime? lastSubmittedAt;
   final int printAttempts;
+
+  bool get isImage =>
+      format == DocumentSourceFormat.jpg || format == DocumentSourceFormat.png;
+
+  /// Returns `#NN` when imported from cloud counter intake, or `null` for local files.
+  String? get counterToken {
+    final match = _cloudPrefixRegex.firstMatch(fileName);
+    if (match == null) return null;
+    return '#${match.group(1)}';
+  }
+
+  /// Strips the internal `<token>_<epoch>_` prefix from cloud-synced filenames.
+  String get displayFileName {
+    final match = _cloudPrefixRegex.firstMatch(fileName);
+    if (match == null) return fileName;
+    return match.group(3) ?? fileName;
+  }
 
   PrintJob copyWith({
     PrintJobConfig? config,

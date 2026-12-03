@@ -208,38 +208,56 @@ class PrintLayoutRenderer {
     required double sourceHeightPt,
     required PrintScaleMode scaleMode,
     double marginPt = 12.0,
+    double scaleFactor = 1.0,
+    double offsetXPt = 0.0,
+    double offsetYPt = 0.0,
   }) {
     final safeSheetW = math.max(1, sheetWidthPx);
     final safeSheetH = math.max(1, sheetHeightPx);
     final pxPerPtX = safeSheetW / math.max(1.0, sheetWidthPt);
     final pxPerPtY = safeSheetH / math.max(1.0, sheetHeightPt);
+    final shiftPxX = (offsetXPt * pxPerPtX).round();
+    final shiftPxY = (offsetYPt * pxPerPtY).round();
+    final clampedScaleFactor = scaleFactor.clamp(0.4, 2.0);
 
     if (scaleMode == PrintScaleMode.actualSize) {
-      final destW = math.max(1, (sourceWidthPt * pxPerPtX).round());
-      final destH = math.max(1, (sourceHeightPt * pxPerPtY).round());
+      final destW = math.max(
+        1,
+        (sourceWidthPt * clampedScaleFactor * pxPerPtX).round(),
+      );
+      final destH = math.max(
+        1,
+        (sourceHeightPt * clampedScaleFactor * pxPerPtY).round(),
+      );
       return SheetPlacementRect(
-        destX: ((safeSheetW - destW) / 2).round(),
-        destY: ((safeSheetH - destH) / 2).round(),
+        destX: ((safeSheetW - destW) / 2).round() + shiftPxX,
+        destY: ((safeSheetH - destH) / 2).round() + shiftPxY,
         destWidth: destW,
         destHeight: destH,
       );
     }
 
-    // Fit to page inside printable margins while preserving aspect ratio.
+    // Fit or Fill inside configured sheet margins while preserving aspect ratio.
     final usableW = math.max(1.0, sheetWidthPt - marginPt * 2);
     final usableH = math.max(1.0, sheetHeightPt - marginPt * 2);
-    final scale = math.min(
-      usableW / math.max(1.0, sourceWidthPt),
-      usableH / math.max(1.0, sourceHeightPt),
-    );
+    final baseScale = scaleMode == PrintScaleMode.fillPage
+        ? math.max(
+            usableW / math.max(1.0, sourceWidthPt),
+            usableH / math.max(1.0, sourceHeightPt),
+          )
+        : math.min(
+            usableW / math.max(1.0, sourceWidthPt),
+            usableH / math.max(1.0, sourceHeightPt),
+          );
+    final scale = baseScale * clampedScaleFactor;
     final fittedWPt = sourceWidthPt * scale;
     final fittedHPt = sourceHeightPt * scale;
     final destW = math.max(1, (fittedWPt * pxPerPtX).round());
     final destH = math.max(1, (fittedHPt * pxPerPtY).round());
 
     return SheetPlacementRect(
-      destX: ((safeSheetW - destW) / 2).round(),
-      destY: ((safeSheetH - destH) / 2).round(),
+      destX: ((safeSheetW - destW) / 2).round() + shiftPxX,
+      destY: ((safeSheetH - destH) / 2).round() + shiftPxY,
       destWidth: destW,
       destHeight: destH,
     );
@@ -253,13 +271,14 @@ class PrintLayoutRenderer {
     required PrintJobConfig config,
     double previewDpi = 120.0,
   }) async {
+    final marginPt = config.marginMm * 72.0 / 25.4;
     final sheet = await _composeSheetImage(
       pdfBytes: pdfBytes,
       imageBytes: imageBytes,
       zeroBasedPageIndex: zeroBasedPageIndex,
       config: config,
       dpi: previewDpi,
-      marginPt: 12.0,
+      marginPt: marginPt,
     );
     return Uint8List.fromList(img.encodePng(sheet));
   }
@@ -271,15 +290,16 @@ class PrintLayoutRenderer {
     required int zeroBasedPageIndex,
     required PrintJobConfig config,
     double printDpi = 300.0,
-    double marginPt = 0.0,
+    double? marginPt,
   }) async {
+    final effectiveMarginPt = marginPt ?? (config.marginMm * 72.0 / 25.4);
     final sheet = await _composeSheetImage(
       pdfBytes: pdfBytes,
       imageBytes: imageBytes,
       zeroBasedPageIndex: zeroBasedPageIndex,
       config: config,
       dpi: printDpi,
-      marginPt: marginPt,
+      marginPt: effectiveMarginPt,
     );
     final bgra = _toBottomUpBgra(sheet);
     return RenderedBitmapSheet(
@@ -347,6 +367,18 @@ class PrintLayoutRenderer {
       throw StateError('Document has neither PDF nor image payload.');
     }
 
+    if (config.rotationQuarterTurns != 0) {
+      sourceImage = img.copyRotate(
+        sourceImage,
+        angle: config.rotationQuarterTurns * 90,
+      );
+      if (config.rotationQuarterTurns.isOdd) {
+        final tmp = sourceWidthPt;
+        sourceWidthPt = sourceHeightPt;
+        sourceHeightPt = tmp;
+      }
+    }
+
     final placement = computePagePlacement(
       sheetWidthPx: sheetWidthPx,
       sheetHeightPx: sheetHeightPx,
@@ -356,6 +388,9 @@ class PrintLayoutRenderer {
       sourceHeightPt: sourceHeightPt,
       scaleMode: config.scaleMode,
       marginPt: marginPt,
+      scaleFactor: config.customScalePercent / 100.0,
+      offsetXPt: config.offsetXMm * 72.0 / 25.4,
+      offsetYPt: config.offsetYMm * 72.0 / 25.4,
     );
 
     final resized = img.copyResize(
@@ -364,6 +399,10 @@ class PrintLayoutRenderer {
       height: placement.destHeight,
       interpolation: img.Interpolation.linear,
     );
+
+    if (config.brightness != 0 || config.contrast != 0) {
+      _applyTone(resized, brightness: config.brightness, contrast: config.contrast);
+    }
 
     if (config.colorOption == PrintColorOption.grayscale) {
       img.grayscale(resized);
@@ -377,6 +416,22 @@ class PrintLayoutRenderer {
     );
 
     return canvas;
+  }
+
+  static void _applyTone(
+    img.Image image, {
+    required int brightness,
+    required int contrast,
+  }) {
+    final bOffset = brightness * 1.4;
+    final cFactor = (100 + contrast * 1.2) / 100.0;
+    for (final pixel in image) {
+      if (pixel.a == 0) continue;
+      pixel
+        ..r = ((pixel.r - 128) * cFactor + 128 + bOffset).clamp(0, 255).round()
+        ..g = ((pixel.g - 128) * cFactor + 128 + bOffset).clamp(0, 255).round()
+        ..b = ((pixel.b - 128) * cFactor + 128 + bOffset).clamp(0, 255).round();
+    }
   }
 
   /// Converts an `img.Image` into bottom-up 32bpp BGRA bytes for Windows GDI DIBs.

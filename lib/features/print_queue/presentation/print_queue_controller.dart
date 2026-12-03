@@ -116,6 +116,8 @@ class PrintQueueController extends ChangeNotifier {
         return true;
       }
       return job.fileName.toLowerCase().contains(normalizedQuery) ||
+          job.displayFileName.toLowerCase().contains(normalizedQuery) ||
+          (job.counterToken?.toLowerCase().contains(normalizedQuery) ?? false) ||
           job.id.toLowerCase().contains(normalizedQuery);
     }).toList(growable: false);
   }

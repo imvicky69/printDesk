@@ -145,6 +145,10 @@ class _AppShellState extends State<AppShell> {
         settingsController: _settingsController,
         onOpenSettings: () =>
             _shellController.selectDestination(AppDestination.settings),
+        onOpenImageInPhotoStudio: (filePath) {
+          _shellController.selectDestination(AppDestination.photoStudio);
+          _photoStudioController.importPortraitFile(filePath);
+        },
       ),
       AppDestination.photoStudio => PhotoStudioPage(
         controller: _photoStudioController,
