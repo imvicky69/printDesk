@@ -115,6 +115,19 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
     _showFeedbackSnackBar(feedback);
   }
 
+  Future<void> _handleFinishJob(String jobId) async {
+    final msg = await widget.controller.finishJob(jobId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
   void _showFeedbackSnackBar(PrintRequestFeedback feedback) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -332,6 +345,11 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
           _handlePrintJob(selectedJob.id);
         }
       },
+      onFinishPressed: () {
+        if (selectedJob != null) {
+          _handleFinishJob(selectedJob.id);
+        }
+      },
       onRefreshSpoolerStatus: () {
         if (selectedJob != null) {
           widget.controller.refreshJobSpoolerStatus(selectedJob.id);
@@ -382,6 +400,11 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
                     onPrintPressed: () {
                       if (selectedJob != null) {
                         _handlePrintJob(selectedJob.id);
+                      }
+                    },
+                    onFinishPressed: () {
+                      if (selectedJob != null) {
+                        _handleFinishJob(selectedJob.id);
                       }
                     },
                     onRefreshSpoolerStatus: () {
@@ -445,6 +468,11 @@ class _PrintQueuePageState extends State<PrintQueuePage> {
             onPrintPressed: () {
               if (selectedJob != null) {
                 _handlePrintJob(selectedJob.id);
+              }
+            },
+            onFinishPressed: () {
+              if (selectedJob != null) {
+                _handleFinishJob(selectedJob.id);
               }
             },
             onRefreshSpoolerStatus: () {

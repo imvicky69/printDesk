@@ -29,7 +29,7 @@ class _TestPrinterService implements PrinterDiscoveryService {
         supportedPaperSizes: PaperSizeOption.standardDefaults,
         supportsColor: true,
         supportsDuplex: true,
-        maxCopies: 50,
+        maxCopies: 1,
       ),
     ),
   ];
@@ -90,6 +90,12 @@ void main() {
     img.fill(sample, color: img.ColorRgba8(37, 99, 235, 255));
     final pngBytes = Uint8List.fromList(img.encodePng(sample));
 
+    String? finishedCloudJobId;
+    queue.onFinishCloudJob = (cloudId) async {
+      finishedCloudJobId = cloudId;
+      return true;
+    };
+
     queue.addPreparedJob(
       PrintJob(
         id: 'JOB-0001',
@@ -104,6 +110,7 @@ void main() {
         config: settings.buildDefaultJobConfig(),
         status: PrintJobStatus.queued,
         createdAt: DateTime.now(),
+        cloudJobId: 'job_cloud_99',
       ),
     );
 
@@ -138,6 +145,15 @@ void main() {
     await tester.tap(find.text('Setup'));
     await tester.pumpAndSettle();
 
+    // Increase copies from 1 -> 2 even when printer DC_COPIES == 1.
+    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.pumpAndSettle();
+    expect(queue.selectedJob!.config.copies, 2);
+    // Decrement back to 1 before repeat-print check.
+    await tester.tap(find.byIcon(Icons.remove).last);
+    await tester.pumpAndSettle();
+    expect(queue.selectedJob!.config.copies, 1);
+
     final printBtn = find.text('Print 1 Page(s) × 1');
     expect(printBtn, findsOneWidget);
     await tester.ensureVisible(printBtn);
@@ -161,5 +177,11 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(printEngine.submitted, 1);
+
+    // Finish Job clears from queue and purges cloud R2 via callback.
+    await tester.tap(find.text('Finish Job'));
+    await tester.pumpAndSettle();
+    expect(finishedCloudJobId, 'job_cloud_99');
+    expect(queue.jobs, isEmpty);
   });
 }

@@ -23,6 +23,7 @@ class PrintConfigPanel extends StatefulWidget {
     required this.onRefreshSpoolerStatus,
     required this.onOpenSettings,
     super.key,
+    this.onFinishPressed,
     this.expandBody = true,
   });
 
@@ -33,6 +34,7 @@ class PrintConfigPanel extends StatefulWidget {
   final VoidCallback onPrintPressed;
   final VoidCallback onRefreshSpoolerStatus;
   final VoidCallback onOpenSettings;
+  final VoidCallback? onFinishPressed;
   final bool expandBody;
 
   @override
@@ -183,7 +185,7 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
                   const SizedBox(height: 4),
                   _CopiesStepper(
                     copies: config.copies,
-                    maxCopies: caps.maxCopies,
+                    maxCopies: 999,
                     enabled: !isSending,
                     onChanged: (next) =>
                         widget.onConfigChanged(config.copyWith(copies: next)),
@@ -610,33 +612,59 @@ class _PrintConfigPanelState extends State<PrintConfigPanel> {
           onRefreshSpoolerStatus: widget.onRefreshSpoolerStatus,
         ),
         const SizedBox(height: AppSpacing.xs + 2),
-        FilledButton.icon(
-          onPressed: canDispatch ? widget.onPrintPressed : null,
-          icon: isSending
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Icon(
-                  job.status == PrintJobStatus.failed
-                      ? Icons.refresh
-                      : Icons.print_outlined,
-                  size: 16,
+        if (job.status == PrintJobStatus.spoolerAccepted &&
+            widget.onFinishPressed != null)
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: canDispatch ? widget.onPrintPressed : null,
+                  icon: const Icon(Icons.print_outlined, size: 15),
+                  label: const Text('Print Again'),
                 ),
-          label: Text(
-            switch (job.status) {
-              PrintJobStatus.printing => 'Sending to Spooler...',
-              PrintJobStatus.failed => 'Retry Direct Print',
-              PrintJobStatus.spoolerAccepted => 'Print Again',
-              PrintJobStatus.queued =>
-                'Print ${pageRangeValidation.isValid ? pageRangeValidation.zeroBasedPages.length : job.pageCount} Page(s) × ${config.copies}',
-            },
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: widget.onFinishPressed,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF15803D),
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.check_circle_outline, size: 16),
+                  label: const Text('Finish Job'),
+                ),
+              ),
+            ],
+          )
+        else
+          FilledButton.icon(
+            onPressed: canDispatch ? widget.onPrintPressed : null,
+            icon: isSending
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(
+                    job.status == PrintJobStatus.failed
+                        ? Icons.refresh
+                        : Icons.print_outlined,
+                    size: 16,
+                  ),
+            label: Text(
+              switch (job.status) {
+                PrintJobStatus.printing => 'Sending to Spooler...',
+                PrintJobStatus.failed => 'Retry Direct Print',
+                PrintJobStatus.spoolerAccepted => 'Print Again',
+                PrintJobStatus.queued =>
+                  'Print ${pageRangeValidation.isValid ? pageRangeValidation.zeroBasedPages.length : job.pageCount} Page(s) × ${config.copies}',
+              },
+            ),
           ),
-        ),
       ],
     );
 

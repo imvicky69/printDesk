@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../../history/domain/print_history_entry.dart';
@@ -60,6 +62,7 @@ class PrintQueueController extends ChangeNotifier {
   bool _isImporting = false;
   String? _lastImportMessage;
   int _nextIdCounter = 1;
+  Future<bool> Function(String cloudJobId)? onFinishCloudJob;
 
   List<PrintJob> get jobs => List.unmodifiable(_jobs);
   PrintQueueFilter get activeFilter => _activeFilter;
@@ -166,7 +169,10 @@ class PrintQueueController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> importFiles(List<String> filePaths) async {
+  Future<void> importFiles(
+    List<String> filePaths, {
+    Map<String, String>? cloudJobIdsByPath,
+  }) async {
     if (filePaths.isEmpty) {
       return;
     }
@@ -198,6 +204,7 @@ class PrintQueueController extends ChangeNotifier {
           config: defaultConfig,
           status: PrintJobStatus.queued,
           createdAt: DateTime.now(),
+          cloudJobId: cloudJobIdsByPath?[path],
         );
         _jobs.add(job);
         firstAddedId ??= job.id;
@@ -299,6 +306,45 @@ class PrintQueueController extends ChangeNotifier {
     }
     notifyListeners();
     return true;
+  }
+
+  /// Finishes a printed job: removes it from active queue, cleans up local
+  /// cloud-intake temp files, and purges R2 files (while preserving Firestore
+  /// history) once all items from that cloud batch are finished.
+  Future<String> finishJob(String jobId) async {
+    final index = _jobs.indexWhere((j) => j.id == jobId);
+    if (index == -1) {
+      return 'Job not found.';
+    }
+    final job = _jobs[index];
+    if (job.status == PrintJobStatus.printing) {
+      return 'Cannot finish while job is actively sending to spooler.';
+    }
+
+    final cloudJobId = job.cloudJobId;
+    final filePath = job.filePath;
+    removeJob(jobId);
+
+    if (filePath.contains('printdesk_cloud_intake')) {
+      try {
+        final f = File(filePath);
+        if (await f.exists()) {
+          await f.delete();
+        }
+      } catch (_) {}
+    }
+
+    if (cloudJobId != null && cloudJobId.isNotEmpty) {
+      final hasMoreFromSameBatch = _jobs.any((j) => j.cloudJobId == cloudJobId);
+      if (!hasMoreFromSameBatch && onFinishCloudJob != null) {
+        final purged = await onFinishCloudJob!(cloudJobId);
+        return purged
+            ? 'Job finished • File deleted from R2 (record kept in Firestore).'
+            : 'Job finished locally (cloud cleanup retryable later).';
+      }
+    }
+
+    return 'Job finished and cleared from queue.';
   }
 
   PageRangeResult validatePageRange(PrintJob job) {

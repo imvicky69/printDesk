@@ -46,6 +46,7 @@ class PrintJob {
     this.lastError,
     this.lastSubmittedAt,
     this.printAttempts = 0,
+    this.cloudJobId,
   });
 
   static final RegExp _cloudPrefixRegex = RegExp(
@@ -69,6 +70,7 @@ class PrintJob {
   final String? lastError;
   final DateTime? lastSubmittedAt;
   final int printAttempts;
+  final String? cloudJobId;
 
   bool get isImage =>
       format == DocumentSourceFormat.jpg || format == DocumentSourceFormat.png;
@@ -120,6 +122,7 @@ class PrintJob {
       lastError: clearLastError ? null : (lastError ?? this.lastError),
       lastSubmittedAt: lastSubmittedAt ?? this.lastSubmittedAt,
       printAttempts: printAttempts ?? this.printAttempts,
+      cloudJobId: cloudJobId,
     );
   }
 }

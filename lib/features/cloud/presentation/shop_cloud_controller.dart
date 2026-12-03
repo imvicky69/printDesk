@@ -70,6 +70,30 @@ class ShopCloudController extends ChangeNotifier {
     _printQueueController = printQueueController;
     _photoStudioController = photoStudioController;
     _settingsController = settingsController;
+    printQueueController.onFinishCloudJob = finishCloudJob;
+  }
+
+  /// Marks a customer cloud job as `printed` in Firestore and deletes its
+  /// temporary uploaded file(s) from Cloudflare R2 (preserving the Firestore doc).
+  Future<bool> finishCloudJob(String cloudJobId) async {
+    if (_gateState != CloudAuthGateState.authenticated) {
+      return false;
+    }
+    try {
+      final token = await _ensureValidIdToken();
+      await _cloudClient.ackJob(
+        idToken: token,
+        jobId: cloudJobId,
+        status: 'printed',
+        purgeFromCloud: true,
+      );
+      return true;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Cloud finish job failed: $e');
+      }
+      return false;
+    }
   }
 
   Future<void> initialize() async {
@@ -246,6 +270,7 @@ class ShopCloudController extends ChangeNotifier {
         _handledJobIds.add(job.jobId);
 
         final docPaths = <String>[];
+        final cloudJobIdsByPath = <String, String>{};
         String? passportPhotoPath;
 
         for (final item in job.items) {
@@ -260,11 +285,15 @@ class ShopCloudController extends ChangeNotifier {
             passportPhotoPath ??= localPath;
           } else {
             docPaths.add(localPath);
+            cloudJobIdsByPath[localPath] = job.jobId;
           }
         }
 
         if (docPaths.isNotEmpty && _printQueueController != null) {
-          await _printQueueController!.importFiles(docPaths);
+          await _printQueueController!.importFiles(
+            docPaths,
+            cloudJobIdsByPath: cloudJobIdsByPath,
+          );
           importedTotal += docPaths.length;
         }
         if (passportPhotoPath != null && _photoStudioController != null) {
@@ -272,11 +301,13 @@ class ShopCloudController extends ChangeNotifier {
           importedTotal += 1;
         }
 
+        // Mark downloaded without deleting R2 yet so operator finishes printing
+        // and taps Finish Job to purge R2 while keeping Firestore history.
         await _cloudClient.ackJob(
           idToken: token,
           jobId: job.jobId,
           status: 'downloaded',
-          purgeFromCloud: true,
+          purgeFromCloud: docPaths.isEmpty,
         );
       }
 

@@ -155,7 +155,9 @@ class PrintJobConfig {
         !caps.supportsDuplex && duplexMode != PrintDuplexMode.simplex
         ? PrintDuplexMode.simplex
         : duplexMode;
-    final resolvedCopies = copies.clamp(1, caps.maxCopies.clamp(1, 999));
+    // UI supports 1..999 copies even when DC_COPIES == 1 (Win32PrintEngine
+    // automatically performs software copy loops when driver maxCopies < copies).
+    final resolvedCopies = copies.clamp(1, 999);
 
     return copyWith(
       printerName: printer.name,

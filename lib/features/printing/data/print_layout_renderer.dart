@@ -408,12 +408,41 @@ class PrintLayoutRenderer {
       img.grayscale(resized);
     }
 
-    img.compositeImage(
-      canvas,
-      resized,
-      dstX: placement.destX,
-      dstY: placement.destY,
+    // Crop overhang manually before compositing so scaled content stays
+    // centered cleanly instead of shifting to (0, 0) when destX/destY < 0.
+    final srcStartX = placement.destX < 0 ? -placement.destX : 0;
+    final srcStartY = placement.destY < 0 ? -placement.destY : 0;
+    final dstStartX = math.max(0, placement.destX);
+    final dstStartY = math.max(0, placement.destY);
+    final copyW = math.min(
+      resized.width - srcStartX,
+      canvas.width - dstStartX,
     );
+    final copyH = math.min(
+      resized.height - srcStartY,
+      canvas.height - dstStartY,
+    );
+
+    if (copyW > 0 && copyH > 0) {
+      final slice = (srcStartX == 0 &&
+              srcStartY == 0 &&
+              copyW == resized.width &&
+              copyH == resized.height)
+          ? resized
+          : img.copyCrop(
+              resized,
+              x: srcStartX,
+              y: srcStartY,
+              width: copyW,
+              height: copyH,
+            );
+      img.compositeImage(
+        canvas,
+        slice,
+        dstX: dstStartX,
+        dstY: dstStartY,
+      );
+    }
 
     return canvas;
   }
