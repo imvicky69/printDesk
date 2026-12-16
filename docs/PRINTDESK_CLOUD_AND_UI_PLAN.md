@@ -1,6 +1,7 @@
 # PrintDesk by xweet — Cloud Intake, Auth, 15-Day Trial & Desktop UI Upgrade Pre-Plan
 
 This document specifies the architecture before implementation for:
+
 1. **Private Cloudflare R2 storage** (`xweet-printdesk`) for customer documents and photos
 2. **Firebase Auth (`xweet-in`)** with Email/Password + Google Sign-In and a dedicated login experience
 3. **Firestore schema** (`shopId`, public `slug`, batch upload jobs, plans, and 15-day server-enforced trial)
@@ -15,7 +16,9 @@ Right now `xweet-backend` uploads public wallpapers to `CLOUDFLARE_R2_BUCKET_NAM
 **Customer print files (Aadhaar, PAN, resumes, admit cards, portraits) must never go into that public bucket.**
 
 ### How to Create & Guarantee the Bucket is 100% Private
+
 In **Cloudflare Dashboard → R2 Object Storage → Create bucket**:
+
 1. **Bucket name:** `xweet-printdesk` (or `xweet-printdesk-uploads`), Location: **Asia-Pacific (APAC)** (closest to Indian shops & `asia-south2` Firebase Functions).
 2. **Verify Public Access is OFF:**
    - Open the bucket → **Settings** tab:
@@ -30,6 +33,7 @@ In **Cloudflare Dashboard → R2 Object Storage → Create bucket**:
    - Result: Even if a shop PC goes offline, customer files self-destruct automatically within 24h.
 4. **Configure CORS Policy (Required for Direct Browser `PUT` Presigned Uploads):**
    - Bucket → **Settings → CORS Policy → Add CORS policy**:
+
    ```json
    [
      {
@@ -68,10 +72,12 @@ In **Cloudflare Dashboard → R2 Object Storage → Create bucket**:
 Use your primary Firebase project **`xweet-in`** (matching `xweet-backend/functions/src/config/firebase.js` and `xweet-suite/src/lib/firebase.ts`) so a shopkeeper's Xweet account works across the web dashboard and Windows PrintDesk app.
 
 ### Supported Auth Methods
+
 - **Continue with Google** (primary 1-click flow)
 - **Email & Password** (Sign In, Create Account, Reset Password)
 
 ### How Auth Works on Both Platforms
+
 1. **React + Vite Web (`xweet-print-web`):**
    - Uses standard `firebase/auth` (`signInWithPopup(auth, googleProvider)`, `signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `sendPasswordResetEmail`).
 2. **Windows Desktop App (`printdesk`):**
@@ -81,6 +87,7 @@ Use your primary Firebase project **`xweet-in`** (matching `xweet-backend/functi
    - Every desktop API call sends `Authorization: Bearer <firebaseIdToken>`.
 
 ### Dedicated Login & Shop Setup UI Flow
+
 1. **Dedicated Full-Window Login Screen (Before AppShell loads if unauthenticated):**
    - Clean split layout (left: minimal brand + 3 crisp workstation highlights; right: focused white card with **Continue with Google**, Email/Password inputs, Forgot Password, and Toggle Sign Up).
    - No clutter, no marketing carousel, generous spacing (`420px` form container, `42px` inputs, `40px` primary buttons).
@@ -98,6 +105,7 @@ Use your primary Firebase project **`xweet-in`** (matching `xweet-backend/functi
 Keep `xweet-wallpaper` isolated. Store PrintDesk data inside **`xweet-in`** using clean top-level collections:
 
 ### A. `printdesk_shops/{shopId}`
+
 Immutable machine ID (`shopId`, e.g., `shp_` + 8 random alphanumerics or `ownerUid`-linked ID). Using an immutable `shopId` as the primary key lets shopkeepers rename their public URL `slug` later without breaking job history or R2 paths!
 
 ```json
@@ -149,6 +157,7 @@ Immutable machine ID (`shopId`, e.g., `shp_` + 8 random alphanumerics or `ownerU
 ```
 
 ### B. `printdesk_shop_slugs/{slug}`
+
 Public-safe lookup table mapping `sharma-prints` → `shp_7n2x9k4p`.
 
 ```json
@@ -161,11 +170,14 @@ Public-safe lookup table mapping `sharma-prints` → `shp_7n2x9k4p`.
   "updatedAt": "TIMESTAMP"
 }
 ```
+
 *Why separate `printdesk_shop_slugs`?*
+
 - Guarantees global uniqueness of slugs via a Firestore transaction when creating or renaming a shop.
 - Public customer upload pages never need access to the shop owner's email, trial dates, or revenue stats.
 
 ### C. `printdesk_shops/{shopId}/jobs/{jobId}`
+
 Represents one batch upload from a customer's phone.
 
 ```json
@@ -219,22 +231,25 @@ Represents one batch upload from a customer's phone.
   "expiresAt": "TIMESTAMP(+24 hours)"
 }
 ```
+
 - **Job Status States:** `draft` (waiting for browser PUT to R2) → `queued` (ready for PrintDesk) → `downloaded` (saved locally in shop PC) → `printed` → `purged` / `failed`.
 - **Firestore TTL Policy:** Enable Firestore native TTL on `expiresAt` (`7 days`) so old job metadata clears automatically without cluttering the database.
 
 ### D. `printdesk_plans/{planId}` (Catalog & Entitlements)
 
-| `planId` | Name | Price (INR) | Duration | Limits & Features |
-| :--- | :--- | :--- | :--- | :--- |
-| `trial_15d` | 15-Day Shop Trial | ₹0 | 15 days | Full Pro features: QR Cloud Intake, Batch Uploads (10 files / 60 MB), Passport Photo Studio + AI BG Removal, Local Print Queue |
-| `starter` | Shop Starter | ₹199 / mo | 30 days | QR Cloud Intake, up to 5 files/batch (30 MB), Unlimited local printing & Photo Studio |
-| `pro` | Shop Pro | ₹399 / mo | 30 days | Unlimited jobs, 15 files/batch (100 MB), Custom shop logo on upload page, Document Tools, Daily Billing Ledger, Priority R2 retention |
+| `planId`    | Name              | Price (INR) | Duration | Limits & Features                                                                                                                     |
+| :------------ | :---------------- | :---------- | :------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| `trial_15d` | 15-Day Shop Trial | ₹0         | 15 days  | Full Pro features: QR Cloud Intake, Batch Uploads (10 files / 60 MB), Passport Photo Studio + AI BG Removal, Local Print Queue        |
+| `starter`   | Shop Starter      | ₹199 / mo  | 30 days  | QR Cloud Intake, up to 5 files/batch (30 MB), Unlimited local printing & Photo Studio                                                 |
+| `pro`       | Shop Pro          | ₹399 / mo  | 30 days  | Unlimited jobs, 15 files/batch (100 MB), Custom shop logo on upload page, Document Tools, Daily Billing Ledger, Priority R2 retention |
 
 **Trial Expiry Behavior (Shopkeeper-Friendly):**
+
 - Server calculates `trialEndsAt = now + 15 days` using Firestore server time (cannot be bypassed by changing Windows system date).
 - **Important Trust Rule:** When the 15-day trial ends, **local offline features (USB/drag-drop printing + local Photo Studio)** stay usable (or show a gentle banner), while **Cloud QR customer intake** pauses until a plan is activated (`"Shop online intake paused — activate plan"`). Never lock a shopkeeper out of printing an urgent local PDF mid-customer!
 
 ### E. Firestore Security Rules Summary
+
 - **`printdesk_shops/{shopId}`:** Owner (`request.auth.uid == resource.data.ownerUid`) can **read** their shop profile & plan; **all writes** to `plan`, `limits`, and `jobs` status happen through **Cloud Functions Admin SDK** (or owner reads `jobs` directly while authenticated).
 - **Public customers never read/write Firestore directly.** Customers only talk to the two public Cloud Function endpoints below.
 
@@ -275,6 +290,7 @@ Customer Phone (Vite SPA)          xweet-backend (Cloud Functions)            Pr
 ```
 
 ### API Endpoints to Add (`xweet-backend/functions/src/printdesk/`)
+
 - **Public (Customer Upload SPA — rate-limited & validated):**
   - `GET /v1/printdesk/public/shops/:slug` — Returns shop display name, open/closed status, pricing preview, batch limits.
   - `POST /v1/printdesk/public/shops/:slug/upload-init` — Validates trial/plan is active, MIME types (`pdf, jpg, png, webp`), count (≤ `maxFilesPerBatch`), size (≤ `maxFileSizeMb`), creates `draft` job, returns 5-minute presigned `PUT` URLs.
@@ -293,6 +309,7 @@ Customer Phone (Vite SPA)          xweet-backend (Cloud Functions)            Pr
 Looking at the existing desktop theme and shell (`app_colors.dart`, `app_typography.dart`, `app_spacing.dart`, `app_shell.dart`, `windows/runner/main.cpp`), here are the **5 exact reasons** it looks small and cluttered right now, and how we will fix them cleanly:
 
 ### Diagnosis of Current Issues
+
 1. **Window opens too small (`1280×720`):**
    - `windows/runner/main.cpp` launches at `1280×720`. With a `224px` permanent sidebar + padding + borders, the inner content area shrinks to `~1000×610`, forcing 3-column layouts (`Edit | Canvas | Sheet`) to squeeze into narrow `~240px` strips.
 2. **Global `VisualDensity.compact` + micro-fonts everywhere:**
@@ -305,6 +322,7 @@ Looking at the existing desktop theme and shell (`app_colors.dart`, `app_typogra
    - Printer status, incoming cloud QR token badge, and shop trial/account state are scattered across top chips and bottom bar instead of one clean contextual rail.
 
 ### Concrete Visual Upgrade Specifications
+
 1. **Launch Comfortably & Breathe (`1380×860` default, smart auto-collapse sidebar):**
    - Increase initial window size in `windows/runner/main.cpp` to `1380×860` (centered/fitted safely to screen work area) with `minSize(1024, 680)`.
    - Auto-collapse sidebar to a crisp icon rail (`68px` with tooltips) below `1240px` width so the main workspace always feels wide and open.
